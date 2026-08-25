@@ -1,0 +1,803 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>统配数据分析｜自动统配与手动统配拆分</title>
+  <style>
+    :root {
+      --brand: #4b67ee;
+      --brand-deep: #3659df;
+      --brand-soft: #edf3ff;
+      --page: #f4f6f9;
+      --panel: #ffffff;
+      --line: #e2e6ed;
+      --line-dark: #d7dce5;
+      --text: #262b34;
+      --muted: #7b8494;
+      --disabled: #c4cad4;
+      --danger: #e64a4a;
+      --success: #24a36a;
+      --shadow: 0 8px 24px rgba(31, 46, 79, .15);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; }
+    body {
+      margin: 0;
+      min-width: 1180px;
+      overflow: hidden;
+      color: var(--text);
+      background: var(--page);
+      font: 14px/1.45 "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+    }
+    button, input, select { font: inherit; }
+    button { border: 0; }
+    .app { height: 100vh; }
+
+    .topbar {
+      height: 48px;
+      display: flex;
+      align-items: center;
+      color: #fff;
+      background: linear-gradient(90deg, #5575f5 0%, #4661e7 60%, #3f59d9 100%);
+    }
+    .brand {
+      width: 120px;
+      height: 48px;
+      display: flex;
+      align-items: center;
+      padding-left: 20px;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: .5px;
+    }
+    .app-grid {
+      width: 48px;
+      text-align: center;
+      font-size: 22px;
+      letter-spacing: -4px;
+    }
+    .global-search {
+      width: 280px;
+      height: 31px;
+      border: 1px solid rgba(255,255,255,.2);
+      border-radius: 3px;
+      padding: 0 12px;
+      color: #fff;
+      outline: 0;
+      background: rgba(255,255,255,.17);
+    }
+    .global-search::placeholder { color: rgba(255,255,255,.78); }
+    .top-spacer { flex: 1; }
+    .top-tools { display: flex; align-items: center; gap: 18px; font-size: 13px; }
+    .top-org { padding: 0 16px; border-left: 1px solid rgba(255,255,255,.25); border-right: 1px solid rgba(255,255,255,.25); }
+    .top-user { width: 118px; text-align: center; }
+
+    .sidebar {
+      position: fixed;
+      top: 48px;
+      bottom: 0;
+      left: 0;
+      width: 120px;
+      background: #fff;
+      border-right: 1px solid var(--line);
+    }
+    .suite-name {
+      height: 42px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-bottom: 1px solid var(--line);
+      font-weight: 500;
+    }
+    .menu-item {
+      height: 50px;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding-left: 22px;
+      position: relative;
+      color: #343a45;
+    }
+    .menu-item .icon { width: 17px; text-align: center; color: #687181; }
+    .menu-item.active { color: var(--brand); font-weight: 600; background: #eef4ff; }
+    .menu-item.active::before {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 3px;
+      background: var(--brand);
+    }
+
+    .main { height: calc(100vh - 48px); margin-left: 120px; overflow: hidden; }
+    .page-tabs {
+      height: 34px;
+      display: flex;
+      align-items: stretch;
+      padding-left: 15px;
+      background: #fff;
+      border-bottom: 1px solid var(--line);
+    }
+    .page-tab {
+      min-width: 110px;
+      padding: 8px 12px 6px;
+      text-align: center;
+      border-bottom: 2px solid transparent;
+    }
+    .page-tab.active { border-bottom-color: var(--brand); }
+    .tab-close { margin-left: 10px; color: #70798a; }
+    .workspace { height: calc(100% - 34px); padding: 12px; }
+    .panel {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: #fff;
+      border-radius: 4px;
+      box-shadow: 0 1px 3px rgba(30,45,70,.05);
+    }
+
+    .toolbar {
+      height: 46px;
+      flex: 0 0 46px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 16px;
+    }
+    .toolbar-spacer { flex: 1; }
+    .prototype-tag {
+      padding: 4px 9px;
+      border-radius: 3px;
+      color: #5e6b82;
+      background: #f2f4f7;
+      font-size: 12px;
+    }
+    .tool-btn {
+      height: 30px;
+      padding: 0 14px;
+      border-radius: 3px;
+      color: var(--brand);
+      background: var(--brand-soft);
+      cursor: pointer;
+    }
+    .tool-btn:hover { background: #dde8ff; }
+    .tool-btn:disabled { color: var(--disabled); background: #f1f2f4; cursor: not-allowed; }
+
+    .filters {
+      position: relative;
+      flex: 0 0 112px;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(178px, 1fr));
+      grid-auto-rows: 32px;
+      column-gap: 20px;
+      row-gap: 0;
+      align-items: center;
+      padding: 0 28px 8px;
+    }
+    .filter-item { display: flex; align-items: center; min-width: 0; position: relative; }
+    .filter-item label { width: 76px; flex: 0 0 76px; margin-right: 8px; text-align: right; white-space: nowrap; }
+    .field, .fake-field {
+      width: 100%;
+      height: 28px;
+      border: 1px solid var(--line-dark);
+      border-radius: 3px;
+      padding: 0 9px;
+      color: #4f5867;
+      background: #fff;
+      outline: 0;
+    }
+    .fake-field {
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      position: relative;
+      padding-right: 27px;
+      cursor: pointer;
+    }
+    .fake-field::after {
+      content: "▾";
+      position: absolute;
+      right: 8px;
+      color: #a2a9b5;
+    }
+    .fake-field.open::after { content: "▴"; }
+    .fake-field.placeholder { color: #b5bbc6; }
+    .tag {
+      max-width: 120px;
+      padding: 2px 7px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      border-radius: 3px;
+      color: #333944;
+      background: #f0f2f5;
+    }
+    .tag b { margin-left: 5px; color: #8a92a1; font-weight: 400; }
+    .condition-mode { flex: 0 0 auto; color: #373d48; }
+    .condition-values { overflow: hidden; color: #9aa2af; text-overflow: ellipsis; white-space: nowrap; }
+
+    .popover {
+      position: absolute;
+      z-index: 20;
+      top: 31px;
+      right: 0;
+      display: none;
+      background: #fff;
+      border: 1px solid #edf0f4;
+      border-radius: 10px;
+      box-shadow: var(--shadow);
+    }
+    .popover.open { display: block; }
+    .summary-popover { width: 270px; padding: 13px 16px; }
+    .check-row {
+      min-height: 34px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      color: #303640;
+      cursor: pointer;
+      user-select: none;
+    }
+    .check-row input { width: 17px; height: 17px; accent-color: var(--brand); }
+    .drag-dots { width: 14px; color: #9aa2af; letter-spacing: -1px; }
+    .other-popover { width: 440px; min-height: 210px; padding: 0; overflow: hidden; }
+    .condition-layout { display: grid; grid-template-columns: 126px 1fr; min-height: 210px; }
+    .condition-tabs { padding: 10px 0; background: #fbfcfe; border-right: 1px solid var(--line); }
+    .condition-tab {
+      width: 100%;
+      height: 42px;
+      padding: 0 22px;
+      text-align: left;
+      color: #4a5362;
+      background: transparent;
+      border-left: 3px solid transparent;
+      cursor: pointer;
+    }
+    .condition-tab.active { color: var(--brand); font-weight: 600; background: #eef4ff; border-left-color: var(--brand); }
+    .condition-options { padding: 15px 24px; }
+    .condition-options .check-row { min-height: 38px; }
+
+    .rule-strip {
+      min-height: 34px;
+      flex: 0 0 34px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 16px;
+      padding: 0 11px;
+      color: #58657c;
+      background: #f7f9fc;
+      border: 1px solid #edf0f4;
+      border-radius: 3px;
+      font-size: 12px;
+    }
+    .rule-strip .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--brand); }
+    .rule-strip strong { color: #33415c; }
+
+    .table-shell {
+      flex: 1;
+      min-height: 0;
+      margin: 10px 16px 0;
+      overflow: auto;
+      border: 1px solid var(--line);
+    }
+    table { width: max-content; min-width: 100%; border-collapse: collapse; table-layout: fixed; }
+    th, td {
+      height: 34px;
+      min-width: 115px;
+      padding: 0 10px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      border-right: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+    }
+    th {
+      position: sticky;
+      top: 0;
+      z-index: 3;
+      text-align: left;
+      font-weight: 600;
+      color: #303640;
+      background: #f7f8fa;
+    }
+    th.total-col { background: #f4f6f9; }
+    th.manual-col { color: #9a5b11; background: #fff8eb; }
+    th.auto-col { color: #2c5acc; background: #eef4ff; }
+    th:first-child, td:first-child { min-width: 60px; width: 60px; text-align: center; }
+    tbody tr:hover { background: #f7f9ff; }
+    td.number { text-align: right; font-variant-numeric: tabular-nums; }
+    .empty {
+      height: 245px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #929aa7;
+    }
+    .empty-icon {
+      width: 48px;
+      height: 40px;
+      margin-bottom: 10px;
+      position: relative;
+      border: 2px solid #d8dde5;
+      border-radius: 4px;
+    }
+    .empty-icon::before { content: ""; position: absolute; inset: 8px -2px auto; border-top: 2px solid #d8dde5; transform: rotate(-14deg); }
+    .empty b { margin-bottom: 3px; color: #687181; font-weight: 500; }
+
+    .pagination {
+      height: 44px;
+      flex: 0 0 44px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 14px;
+      padding: 0 16px;
+      color: #555e6d;
+    }
+    .page-number { width: 27px; height: 27px; display: grid; place-items: center; color: var(--brand); border: 1px solid var(--brand); border-radius: 3px; }
+    .page-size { height: 28px; border: 1px solid var(--line-dark); border-radius: 3px; padding: 0 8px; }
+    .work-message {
+      position: fixed;
+      right: 18px;
+      bottom: 72px;
+      padding: 9px 12px;
+      color: #fff;
+      background: linear-gradient(135deg, #6d8cff, #3560e8);
+      border-radius: 18px 18px 4px 18px;
+      box-shadow: 0 7px 18px rgba(54,85,180,.22);
+      font-size: 12px;
+    }
+    .toast {
+      position: fixed;
+      z-index: 50;
+      top: 66px;
+      left: 50%;
+      padding: 9px 16px;
+      opacity: 0;
+      pointer-events: none;
+      color: #fff;
+      background: rgba(39, 48, 67, .92);
+      border-radius: 4px;
+      transform: translate(-50%, -10px);
+      transition: .2s ease;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">新零帮</div>
+      <div class="app-grid" aria-hidden="true">••<br>••</div>
+      <input class="global-search" placeholder="搜索模块" aria-label="搜索模块">
+      <div class="top-spacer"></div>
+      <div class="top-tools">
+        <span>◻</span><span>♙</span><span>⇧</span><span>▦</span>
+        <span class="top-org">示例组织－管理中心⌄</span>
+        <span class="top-user">示例用户 ◯</span>
+      </div>
+    </header>
+
+    <aside class="sidebar">
+      <div class="suite-name">ERP连锁管理</div>
+      <div class="menu-item"><span class="icon">▧</span>看板</div>
+      <div class="menu-item"><span class="icon">▧</span>看板（新）</div>
+      <div class="menu-item"><span class="icon">▤</span>档案</div>
+      <div class="menu-item active"><span class="icon">▱</span>配送</div>
+      <div class="menu-item"><span class="icon">⌑</span>采购</div>
+      <div class="menu-item"><span class="icon">▣</span>库存</div>
+      <div class="menu-item"><span class="icon">⌘</span>批发</div>
+      <div class="menu-item"><span class="icon">⌂</span>零售</div>
+      <div class="menu-item"><span class="icon">▥</span>数据</div>
+      <div class="menu-item"><span class="icon">￥</span>价格</div>
+    </aside>
+
+    <main class="main">
+      <div class="page-tabs">
+        <div class="page-tab">ERP看板</div>
+        <div class="page-tab active">统配数据分析 <span class="tab-close">×</span></div>
+      </div>
+
+      <div class="workspace">
+        <section class="panel">
+          <div class="toolbar">
+            <button class="tool-btn" id="queryBtn">⌕ 查询</button>
+            <button class="tool-btn" id="exportBtn">⇧ 导出</button>
+            <div class="toolbar-spacer"></div>
+            <span class="prototype-tag">脱敏示例数据 · 点击查询查看字段变化</span>
+          </div>
+
+          <div class="filters" id="filters">
+            <div class="filter-item">
+              <label>日期选择：</label>
+              <select class="field" aria-label="日期单位"><option>日</option></select>
+            </div>
+            <div class="filter-item">
+              <label>日期：</label>
+              <input class="field" value="2026-08-01 至 2026-08-25" aria-label="日期范围">
+            </div>
+            <div class="filter-item">
+              <label>调出组织：</label>
+              <select class="field"><option>全部</option><option>示例组织</option></select>
+            </div>
+            <div class="filter-item">
+              <label>调出门店：</label>
+              <select class="field"><option>管理中心</option></select>
+            </div>
+            <div class="filter-item">
+              <label>发货仓库：</label>
+              <select class="field"><option>全部</option></select>
+            </div>
+
+            <div class="filter-item">
+              <label>调入组织：</label>
+              <select class="field"><option>全部</option></select>
+            </div>
+            <div class="filter-item">
+              <label>调入门店：</label>
+              <select class="field"><option>全部门店</option></select>
+            </div>
+            <div class="filter-item">
+              <label>商品档案：</label>
+              <select class="field"><option>全部商品</option></select>
+            </div>
+            <div class="filter-item">
+              <label>查询单位：</label>
+              <select class="field"><option>配送单位</option><option>基本单位</option></select>
+            </div>
+            <div class="filter-item">
+              <label>统配原因：</label>
+              <select class="field"><option>全部</option></select>
+            </div>
+
+            <div class="filter-item">
+              <label>销售模式：</label>
+              <select class="field"><option>全部</option></select>
+            </div>
+            <div class="filter-item" style="grid-column: span 2;">
+              <label>其他条件：</label>
+              <div class="fake-field" id="otherField" role="button" tabindex="0" aria-expanded="false">
+                <span class="condition-mode" id="conditionModeText">仅显示</span>
+                <span class="condition-values" id="conditionValuesText">未选择，条件不生效</span>
+              </div>
+              <div class="popover other-popover" id="otherPopover">
+                <div class="condition-layout">
+                  <div class="condition-tabs">
+                    <button class="condition-tab active" data-mode="only">仅显示</button>
+                    <button class="condition-tab" data-mode="exclude">不显示</button>
+                  </div>
+                  <div class="condition-options" id="conditionOptions"></div>
+                </div>
+              </div>
+            </div>
+            <div class="filter-item" style="grid-column: span 2;">
+              <label>汇总条件：</label>
+              <div class="fake-field" id="summaryField" role="button" tabindex="0" aria-expanded="false"></div>
+              <div class="popover summary-popover" id="summaryPopover"></div>
+            </div>
+          </div>
+
+          <div class="rule-strip" id="ruleStrip">
+            <span class="dot"></span><strong>当前字段规则</strong><span id="ruleText"></span>
+          </div>
+
+          <div class="table-shell" id="tableShell"></div>
+
+          <div class="pagination">
+            <span id="rowCount">共0条</span>
+            <span>‹</span><span class="page-number">1</span><span>›</span>
+            <select class="page-size"><option>200 条/页</option></select>
+          </div>
+        </section>
+      </div>
+    </main>
+    <div class="work-message">工作消息</div>
+    <div class="toast" id="toast"></div>
+  </div>
+
+  <script>
+    const summaryOptions = ["调出门店", "调入门店", "统配日期", "审核日期", "商品档案", "单据", "统配类型", "生产日期"];
+    const triggerDimensions = new Set(["调出门店", "调入门店", "商品档案", "单据"]);
+    const state = {
+      summaries: new Set(["商品档案"]),
+      mode: "only",
+      conditions: {
+        only: new Set(),
+        exclude: new Set()
+      }
+    };
+
+    const samples = [
+      {
+        outbound: "管理中心", inbound: "示例门店A", allocationDate: "2026-08-22", auditDate: "2026-08-22",
+        code: "100021", barcode: "6900000100021", name: "示例商品A", category: "休闲食品", unit: "箱", order: "YH20260822001", type: "混合", productionDate: "2026-08-18",
+        stores: 2, manualQty: 8, manualBase: 16, manualAmount: 128, autoQty: 4, autoBase: 8, autoAmount: 64
+      },
+      {
+        outbound: "管理中心", inbound: "示例门店B", allocationDate: "2026-08-23", auditDate: "2026-08-23",
+        code: "100046", barcode: "6900000100046", name: "示例商品B", category: "饮料", unit: "件", order: "YH20260823006", type: "自动统配", productionDate: "2026-08-19",
+        stores: 1, manualQty: 0, manualBase: 0, manualAmount: 0, autoQty: 10, autoBase: 20, autoAmount: 150
+      },
+      {
+        outbound: "区域仓", inbound: "示例门店C", allocationDate: "2026-08-24", auditDate: "2026-08-24",
+        code: "100078", barcode: "6900000100078", name: "示例商品C", category: "日用品", unit: "箱", order: "YH20260824009", type: "手动统配", productionDate: "2026-08-20",
+        stores: 1, manualQty: 5, manualBase: 5, manualAmount: 90, autoQty: 0, autoBase: 0, autoAmount: 0
+      }
+    ];
+
+    const summaryField = document.getElementById("summaryField");
+    const summaryPopover = document.getElementById("summaryPopover");
+    const otherField = document.getElementById("otherField");
+    const otherPopover = document.getElementById("otherPopover");
+    const conditionOptions = document.getElementById("conditionOptions");
+    const tableShell = document.getElementById("tableShell");
+    const exportBtn = document.getElementById("exportBtn");
+
+    function togglePopover(field, popover, force) {
+      const open = typeof force === "boolean" ? force : !popover.classList.contains("open");
+      [summaryPopover, otherPopover].forEach(item => item.classList.remove("open"));
+      [summaryField, otherField].forEach(item => { item.classList.remove("open"); item.setAttribute("aria-expanded", "false"); });
+      if (open) {
+        popover.classList.add("open");
+        field.classList.add("open");
+        field.setAttribute("aria-expanded", "true");
+      }
+    }
+
+    function renderSummarySelector() {
+      summaryField.innerHTML = "";
+      if (!state.summaries.size) {
+        summaryField.classList.add("placeholder");
+        summaryField.textContent = "请选择";
+      } else {
+        summaryField.classList.remove("placeholder");
+        [...state.summaries].forEach(value => {
+          const tag = document.createElement("span");
+          tag.className = "tag";
+          tag.innerHTML = `${value}<b>×</b>`;
+          summaryField.appendChild(tag);
+        });
+      }
+
+      summaryPopover.innerHTML = summaryOptions.map((value, index) => `
+        <label class="check-row">
+          <span class="drag-dots">⠿</span>
+          <input type="checkbox" data-summary="${value}" ${state.summaries.has(value) ? "checked" : ""}>
+          <span>${value}</span>
+        </label>
+      `).join("");
+    }
+
+    function renderConditionSelector() {
+      document.querySelectorAll(".condition-tab").forEach(tab => tab.classList.toggle("active", tab.dataset.mode === state.mode));
+      const selected = state.conditions[state.mode];
+      conditionOptions.innerHTML = [
+        ["zero", "统配数量为0商品"],
+        ["manual", "手动统配"],
+        ["auto", "自动统配"]
+      ].map(([key, label]) => `
+        <label class="check-row">
+          <input type="checkbox" data-condition="${key}" ${selected.has(key) ? "checked" : ""}>
+          <span>${label}</span>
+        </label>
+      `).join("");
+
+      document.getElementById("conditionModeText").textContent = state.mode === "only" ? "仅显示" : "不显示";
+      const names = [...selected].map(key => ({ zero: "统配数量为0商品", manual: "手动统配", auto: "自动统配" })[key]);
+      document.getElementById("conditionValuesText").textContent = names.length ? names.join("、") : "未选择，条件不生效";
+    }
+
+    function activeTypeSelection() {
+      const selected = state.conditions[state.mode];
+      return {
+        manual: selected.has("manual"),
+        auto: selected.has("auto"),
+        zero: selected.has("zero")
+      };
+    }
+
+    function resolveColumns() {
+      const dimensions = [{ key: "index", label: "序号" }];
+      state.summaries.forEach(summary => {
+        const mapping = {
+          "调出门店": [{ key: "outbound", label: "调出门店" }],
+          "调入门店": [{ key: "inbound", label: "调入门店" }],
+          "统配日期": [{ key: "allocationDate", label: "统配日期" }],
+          "审核日期": [{ key: "auditDate", label: "审核日期" }],
+          "商品档案": [
+            { key: "code", label: "商品代码" }, { key: "barcode", label: "商品条码" },
+            { key: "name", label: "商品名称" }, { key: "category", label: "商品类别" }, { key: "unit", label: "单位" }
+          ],
+          "单据": [{ key: "order", label: "单据编号" }],
+          "统配类型": [{ key: "type", label: "统配类型" }],
+          "生产日期": [{ key: "productionDate", label: "生产日期" }]
+        };
+        dimensions.push(...mapping[summary]);
+      });
+
+      const triggered = [...state.summaries].some(item => triggerDimensions.has(item));
+      dimensions.push({ key: "stores", label: "统配门店数量", number: true });
+      const selected = activeTypeSelection();
+      let metrics = [];
+
+      if (triggered && state.mode === "only" && selected.manual && !selected.auto) {
+        metrics = manualColumns();
+      } else if (triggered && state.mode === "only" && selected.auto && !selected.manual) {
+        metrics = autoColumns();
+      } else if (triggered) {
+        metrics = [...totalColumns(), ...manualColumns(), ...autoColumns()];
+      } else {
+        metrics = totalColumns();
+      }
+      return { columns: [...dimensions, ...metrics], triggered };
+    }
+
+    function totalColumns() {
+      return [
+        { key: "totalQty", label: "统配数量", number: true, group: "total" },
+        { key: "totalBase", label: "统配基本数量", number: true, group: "total" },
+        { key: "totalAmount", label: "统配金额", number: true, group: "total" }
+      ];
+    }
+    function manualColumns() {
+      return [
+        { key: "manualQty", label: "手动统配数量", number: true, group: "manual" },
+        { key: "manualBase", label: "手动统配基本数量", number: true, group: "manual" },
+        { key: "manualAmount", label: "手动统配金额", number: true, group: "manual" }
+      ];
+    }
+    function autoColumns() {
+      return [
+        { key: "autoQty", label: "自动统配数量", number: true, group: "auto" },
+        { key: "autoBase", label: "自动统配基本数量", number: true, group: "auto" },
+        { key: "autoAmount", label: "自动统配金额", number: true, group: "auto" }
+      ];
+    }
+
+    function resolveRows() {
+      const selected = activeTypeSelection();
+      if (selected.manual && selected.auto) return [];
+
+      let rows = samples.map(item => ({ ...item }));
+      if (state.mode === "only" && selected.manual) rows = rows.filter(item => item.manualQty !== 0);
+      if (state.mode === "only" && selected.auto) rows = rows.filter(item => item.autoQty !== 0);
+
+      if (state.mode === "exclude" && selected.manual) {
+        rows = rows.filter(item => item.autoQty !== 0).map(item => ({ ...item, manualQty: 0, manualBase: 0, manualAmount: 0 }));
+      }
+      if (state.mode === "exclude" && selected.auto) {
+        rows = rows.filter(item => item.manualQty !== 0).map(item => ({ ...item, autoQty: 0, autoBase: 0, autoAmount: 0 }));
+      }
+
+      rows = rows.map(item => ({
+        ...item,
+        totalQty: item.manualQty + item.autoQty,
+        totalBase: item.manualBase + item.autoBase,
+        totalAmount: item.manualAmount + item.autoAmount
+      }));
+
+      if (selected.zero) {
+        const qtyKey = state.mode === "only" && selected.manual ? "manualQty" : state.mode === "only" && selected.auto ? "autoQty" : "totalQty";
+        rows = rows.filter(item => state.mode === "only" ? item[qtyKey] === 0 : item[qtyKey] !== 0);
+      }
+      return rows;
+    }
+
+    function formatCell(row, column, index) {
+      if (column.key === "index") return index + 1;
+      const value = row[column.key];
+      if (column.key.toLowerCase().includes("amount")) return Number(value).toFixed(2);
+      return value ?? "-";
+    }
+
+    function renderTable() {
+      const { columns, triggered } = resolveColumns();
+      const rows = resolveRows();
+      const selected = activeTypeSelection();
+      const bothSelected = selected.manual && selected.auto;
+
+      const headers = columns.map(column => `<th class="${column.group ? `${column.group}-col` : ""}">${column.label}</th>`).join("");
+      if (!rows.length) {
+        tableShell.innerHTML = `<table><thead><tr>${headers}</tr></thead></table>
+          <div class="empty"><div class="empty-icon"></div><b>没有符合查询条件的数据</b><span>${bothSelected ? "手动统配与自动统配同时勾选时结果为空" : "请修改条件后重新查询"}</span></div>`;
+      } else {
+        const body = rows.map((row, index) => `<tr>${columns.map(column => `<td class="${column.number ? "number" : ""}">${formatCell(row, column, index)}</td>`).join("")}</tr>`).join("");
+        tableShell.innerHTML = `<table><thead><tr>${headers}</tr></thead><tbody>${body}</tbody></table>`;
+      }
+
+      document.getElementById("rowCount").textContent = `共${rows.length}条`;
+      exportBtn.disabled = rows.length === 0;
+
+      let rule = "未命中拆分维度，展示原统配合计字段。";
+      if (triggered) rule = "命中拆分维度，展示合计、手动统配、自动统配三组字段。";
+      if (triggered && state.mode === "only" && selected.manual && !selected.auto) rule = "仅显示手动统配：只展示手动统配数量、基本数量、金额。";
+      if (triggered && state.mode === "only" && selected.auto && !selected.manual) rule = "仅显示自动统配：只展示自动统配数量、基本数量、金额。";
+      if (bothSelected) rule = `${state.mode === "only" ? "仅显示" : "不显示"}同时勾选手动统配、自动统配：查询结果为空。`;
+      document.getElementById("ruleText").textContent = rule;
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById("toast");
+      toast.textContent = message;
+      toast.classList.add("show");
+      clearTimeout(showToast.timer);
+      showToast.timer = setTimeout(() => toast.classList.remove("show"), 1800);
+    }
+
+    function exportCsv() {
+      const { columns } = resolveColumns();
+      const rows = resolveRows();
+      if (!rows.length) return;
+      const escape = value => `"${String(value).replaceAll('"', '""')}"`;
+      const csv = [columns.map(item => escape(item.label)).join(",")]
+        .concat(rows.map((row, index) => columns.map(column => escape(formatCell(row, column, index))).join(",")))
+        .join("\n");
+      const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = "统配数据分析_交互示例.csv";
+      link.click();
+      URL.revokeObjectURL(link.href);
+      showToast("已按当前列表字段生成示例导出文件");
+    }
+
+    summaryField.addEventListener("click", event => {
+      if (event.target.closest(".tag b")) {
+        const value = event.target.closest(".tag").textContent.replace("×", "");
+        state.summaries.delete(value);
+        renderSummarySelector();
+        renderTable();
+        return;
+      }
+      togglePopover(summaryField, summaryPopover);
+    });
+    otherField.addEventListener("click", () => togglePopover(otherField, otherPopover));
+    summaryPopover.addEventListener("change", event => {
+      const value = event.target.dataset.summary;
+      if (!value) return;
+      event.target.checked ? state.summaries.add(value) : state.summaries.delete(value);
+      renderSummarySelector();
+      renderTable();
+      togglePopover(summaryField, summaryPopover, true);
+    });
+    document.querySelectorAll(".condition-tab").forEach(tab => tab.addEventListener("click", () => {
+      state.mode = tab.dataset.mode;
+      renderConditionSelector();
+      renderTable();
+    }));
+    conditionOptions.addEventListener("change", event => {
+      const key = event.target.dataset.condition;
+      if (!key) return;
+      event.target.checked ? state.conditions[state.mode].add(key) : state.conditions[state.mode].delete(key);
+      renderConditionSelector();
+      renderTable();
+    });
+    document.getElementById("queryBtn").addEventListener("click", () => {
+      renderTable();
+      showToast("查询完成，列表字段已按当前条件更新");
+    });
+    exportBtn.addEventListener("click", exportCsv);
+    document.addEventListener("click", event => {
+      if (!event.target.closest(".filter-item")) {
+        togglePopover(summaryField, summaryPopover, false);
+        togglePopover(otherField, otherPopover, false);
+      }
+    });
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape") {
+        togglePopover(summaryField, summaryPopover, false);
+        togglePopover(otherField, otherPopover, false);
+      }
+    });
+
+    renderSummarySelector();
+    renderConditionSelector();
+    renderTable();
+  </script>
+</body>
+</html>

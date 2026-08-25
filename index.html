@@ -664,8 +664,12 @@
       if (selected.manual && selected.auto) return [];
 
       let rows = samples.map(item => ({ ...item }));
-      if (state.mode === "only" && selected.manual) rows = rows.filter(item => item.manualQty !== 0);
-      if (state.mode === "only" && selected.auto) rows = rows.filter(item => item.autoQty !== 0);
+      if (state.mode === "only" && selected.manual) {
+        rows = rows.filter(item => item.manualQty !== 0).map(item => ({ ...item, autoQty: 0, autoBase: 0, autoAmount: 0 }));
+      }
+      if (state.mode === "only" && selected.auto) {
+        rows = rows.filter(item => item.autoQty !== 0).map(item => ({ ...item, manualQty: 0, manualBase: 0, manualAmount: 0 }));
+      }
 
       if (state.mode === "exclude" && selected.manual) {
         rows = rows.filter(item => item.autoQty !== 0).map(item => ({ ...item, manualQty: 0, manualBase: 0, manualAmount: 0 }));
